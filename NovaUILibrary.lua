@@ -94,6 +94,60 @@ local function tween(inst: Instance, info: TweenInfo, goal: { [string]: any })
 	return t
 end
 
+local function makeDraggable(dragHandle: GuiObject, targetFrame: GuiObject, onDragStateChanged: ((boolean) -> ())?)
+	local dragging = false
+	local movedEnough = false
+	local dragStart = Vector2.zero
+	local startPos = UDim2.new()
+	local dragThreshold = 6
+
+	dragHandle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			movedEnough = false
+			dragStart = Vector2.new(input.Position.X, input.Position.Y)
+			startPos = targetFrame.Position
+			if onDragStateChanged then
+				onDragStateChanged(false)
+			end
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local currentPos = Vector2.new(input.Position.X, input.Position.Y)
+			local delta = currentPos - dragStart
+			if delta.Magnitude > dragThreshold then
+				movedEnough = true
+				if onDragStateChanged then
+					onDragStateChanged(true)
+				end
+			end
+			if movedEnough then
+				targetFrame.Position = UDim2.new(
+					startPos.X.Scale,
+					startPos.X.Offset + delta.X,
+					startPos.Y.Scale,
+					startPos.Y.Offset + delta.Y
+				)
+			end
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+			dragging = false
+			local wasMoved = movedEnough
+			movedEnough = false
+			if wasMoved and onDragStateChanged then
+				task.defer(function()
+					onDragStateChanged(false)
+				end)
+			end
+		end
+	end)
+end
+
 function NovaUI.CreateWindow(config: WindowConfig?)
 	local cfg: WindowConfig = config or {}
 	local titleText = cfg.Title or "NOVA CLIENT"
@@ -102,7 +156,6 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 	local blurEnabled = if cfg.BlurEnabled ~= nil then cfg.BlurEnabled else true
 	local windowSize = cfg.Size or UDim2.fromOffset(660, 410)
 
-	-- Dọn dẹp GUI cũ nếu khởi chạy lại
 	local oldGui = PlayerGui:FindFirstChild("NovaRemoteUI")
 	if oldGui then
 		oldGui:Destroy()
@@ -125,7 +178,6 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 		}) :: BlurEffect
 	end
 
-	-- Khung chứa thông báo (góc dưới phải)
 	local notifyHolder = create("Frame", {
 		Name = "NotifyHolder",
 		Size = UDim2.fromOffset(290, 260),
@@ -141,20 +193,21 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 		Parent = notifyHolder,
 	})
 
-	-- Nút nổi mở/đóng nhanh
+	-- Nút nổi mở/đóng nhanh (hỗ trợ kéo thả PC & Mobile)
 	local floatBtn = create("TextButton", {
 		Name = "FloatingToggle",
-		Size = UDim2.fromOffset(46, 46),
-		Position = UDim2.new(0, 18, 0.5, -23),
+		Size = UDim2.fromOffset(48, 48),
+		Position = UDim2.new(0, 18, 0.65, -24),
 		BackgroundColor3 = THEME.Background,
 		Text = string.sub(titleText, 1, 1),
 		Font = Enum.Font.GothamBlack,
-		TextSize = 19,
+		TextSize = 20,
 		TextColor3 = THEME.Accent,
 		AutoButtonColor = false,
+		Active = true,
 		Parent = screenGui,
 	}) :: TextButton
-	addCorner(floatBtn, 23)
+	addCorner(floatBtn, 24)
 	addStroke(floatBtn, THEME.Accent, 1.5, 0.2)
 
 	-- Cửa sổ chính
@@ -280,6 +333,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 	local tabButtons: { [string]: TextButton } = {}
 	local tabPages: { [string]: ScrollingFrame } = {}
 	local tabOrderCounter = 0
+	local suppressFloatClick = false
 
 	local function updateBlur()
 		if blurEffect then
@@ -327,7 +381,17 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 		setVisible(false)
 	end)
 
+	makeDraggable(floatBtn, floatBtn, function(isDraggingNow: boolean)
+		if isDraggingNow then
+			suppressFloatClick = true
+		end
+	end)
+
 	floatBtn.MouseButton1Click:Connect(function()
+		if suppressFloatClick then
+			suppressFloatClick = false
+			return
+		end
 		setVisible(not isOpen)
 	end)
 
@@ -337,36 +401,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 		end
 	end)
 
-	-- Kéo thả cửa sổ
-	local dragging = false
-	local dragStart = Vector2.zero
-	local startPos = UDim2.new()
-
-	header.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = true
-			dragStart = input.Position
-			startPos = mainFrame.Position
-		end
-	end)
-
-	UserInputService.InputChanged:Connect(function(input)
-		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-			local delta = input.Position - dragStart
-			mainFrame.Position = UDim2.new(
-				startPos.X.Scale,
-				startPos.X.Offset + delta.X,
-				startPos.Y.Scale,
-				startPos.Y.Offset + delta.Y
-			)
-		end
-	end)
-
-	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = false
-		end
-	end)
+	makeDraggable(header, mainFrame)
 
 	local windowApi = {}
 
