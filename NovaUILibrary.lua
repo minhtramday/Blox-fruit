@@ -16,6 +16,8 @@ export type WindowConfig = {
 	ToggleKey: Enum.KeyCode?,
 	BlurEnabled: boolean?,
 	Size: UDim2?,
+	Transparency: number?,
+	MenuIcon: string?,
 }
 
 export type ButtonOptions = {
@@ -45,17 +47,24 @@ export type LabelOptions = {
 	Color: Color3?,
 }
 
-local THEME = {
-	Background = Color3.fromRGB(18, 20, 26),
-	Sidebar = Color3.fromRGB(14, 15, 20),
-	Surface = Color3.fromRGB(27, 30, 40),
-	SurfaceHover = Color3.fromRGB(35, 39, 52),
-	Accent = Color3.fromRGB(108, 99, 255),
-	TextPrimary = Color3.fromRGB(240, 242, 248),
-	TextSecondary = Color3.fromRGB(150, 155, 175),
-	Stroke = Color3.fromRGB(48, 52, 68),
-	Danger = Color3.fromRGB(235, 87, 87),
-	Success = Color3.fromRGB(72, 201, 130),
+local GLASS_THEME = {
+	Background = Color3.fromRGB(16, 19, 28),
+	Sidebar = Color3.fromRGB(12, 15, 22),
+	Surface = Color3.fromRGB(28, 33, 48),
+	SurfaceHover = Color3.fromRGB(40, 47, 68),
+	Accent = Color3.fromRGB(115, 106, 255),
+	TextPrimary = Color3.fromRGB(245, 247, 255),
+	TextSecondary = Color3.fromRGB(178, 186, 210),
+	Stroke = Color3.fromRGB(210, 220, 255),
+	Danger = Color3.fromRGB(240, 92, 92),
+	Success = Color3.fromRGB(78, 212, 140),
+
+	WindowTrans = 0.34,
+	SidebarTrans = 0.44,
+	HeaderTrans = 0.42,
+	CardTrans = 0.46,
+	ControlTrans = 0.38,
+	StrokeTrans = 0.72,
 }
 
 local function create(className: string, props: { [string]: any }, children: { Instance }?): Instance
@@ -82,8 +91,19 @@ local function addStroke(parent: Instance, color: Color3, thickness: number?, tr
 	create("UIStroke", {
 		Color = color,
 		Thickness = thickness or 1,
-		Transparency = transparency or 0,
+		Transparency = transparency or GLASS_THEME.StrokeTrans,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Parent = parent,
+	})
+end
+
+local function addGlassSheen(parent: Instance, topAlpha: number?, bottomAlpha: number?)
+	create("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, topAlpha or 0.0),
+			NumberSequenceKeypoint.new(1, bottomAlpha or 0.14),
+		}),
 		Parent = parent,
 	})
 end
@@ -150,11 +170,14 @@ end
 
 function NovaUI.CreateWindow(config: WindowConfig?)
 	local cfg: WindowConfig = config or {}
-	local titleText = cfg.Title or "NOVA CLIENT"
-	local subtitleText = cfg.Subtitle or "API v1.0"
+	local titleText = cfg.Title or "NOVA GLASS"
+	local subtitleText = cfg.Subtitle or "v2.0"
 	local toggleKey = cfg.ToggleKey or Enum.KeyCode.RightShift
 	local blurEnabled = if cfg.BlurEnabled ~= nil then cfg.BlurEnabled else true
 	local windowSize = cfg.Size or UDim2.fromOffset(660, 410)
+	local baseTrans = math.clamp(cfg.Transparency or GLASS_THEME.WindowTrans, 0.05, 0.85)
+	local menuIcon = cfg.MenuIcon or ""
+	local hasCustomIcon = menuIcon ~= ""
 
 	local oldGui = PlayerGui:FindFirstChild("NovaRemoteUI")
 	if oldGui then
@@ -193,47 +216,64 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 		Parent = notifyHolder,
 	})
 
-	-- Nút nổi mở/đóng nhanh (hỗ trợ kéo thả PC & Mobile)
+	-- Nút mở/đóng menu (hỗ trợ ảnh tùy chỉnh qua MenuIcon + kéo thả PC/Mobile)
 	local floatBtn = create("TextButton", {
 		Name = "FloatingToggle",
-		Size = UDim2.fromOffset(48, 48),
-		Position = UDim2.new(0, 18, 0.65, -24),
-		BackgroundColor3 = THEME.Background,
-		Text = string.sub(titleText, 1, 1),
+		Size = UDim2.fromOffset(54, 54),
+		Position = UDim2.new(0, 18, 0.65, -27),
+		BackgroundColor3 = GLASS_THEME.Surface,
+		BackgroundTransparency = hasCustomIcon and 1 or 0.25,
+		Text = hasCustomIcon and "" or string.sub(titleText, 1, 1),
 		Font = Enum.Font.GothamBlack,
 		TextSize = 20,
-		TextColor3 = THEME.Accent,
+		TextColor3 = GLASS_THEME.TextPrimary,
 		AutoButtonColor = false,
 		Active = true,
+		ClipsDescendants = true,
 		Parent = screenGui,
 	}) :: TextButton
-	addCorner(floatBtn, 24)
-	addStroke(floatBtn, THEME.Accent, 1.5, 0.2)
+	addCorner(floatBtn, 27)
+	addStroke(floatBtn, GLASS_THEME.Stroke, 1.2, hasCustomIcon and 0.35 or 0.55)
 
-	-- Cửa sổ chính
+	if hasCustomIcon then
+		create("ImageLabel", {
+			Name = "MenuIconImage",
+			Size = UDim2.fromScale(1, 1),
+			Position = UDim2.fromScale(0, 0),
+			BackgroundTransparency = 1,
+			Image = menuIcon,
+			ScaleType = Enum.ScaleType.Crop,
+			Parent = floatBtn,
+		})
+	end
+
+	-- Khung chính dạng kính trong suốt
 	local mainFrame = create("Frame", {
 		Name = "MainFrame",
 		Size = windowSize,
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = THEME.Background,
+		BackgroundColor3 = GLASS_THEME.Background,
+		BackgroundTransparency = baseTrans,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		Parent = screenGui,
 	}) :: Frame
-	addCorner(mainFrame, 12)
-	addStroke(mainFrame, THEME.Stroke, 1.2)
+	addCorner(mainFrame, 14)
+	addStroke(mainFrame, GLASS_THEME.Stroke, 1.2, 0.68)
+	addGlassSheen(mainFrame, 0.0, 0.14)
 
 	local uiScale = create("UIScale", {
 		Scale = 1,
 		Parent = mainFrame,
 	}) :: UIScale
 
-	-- Header
+	-- Header trong suốt
 	local header = create("Frame", {
 		Name = "Header",
 		Size = UDim2.new(1, 0, 0, 48),
-		BackgroundColor3 = THEME.Sidebar,
+		BackgroundColor3 = GLASS_THEME.Sidebar,
+		BackgroundTransparency = math.clamp(baseTrans + 0.08, 0.1, 0.9),
 		BorderSizePixel = 0,
 		Parent = mainFrame,
 	}) :: Frame
@@ -241,7 +281,8 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 	create("Frame", {
 		Size = UDim2.new(1, 0, 0, 1),
 		Position = UDim2.new(0, 0, 1, -1),
-		BackgroundColor3 = THEME.Stroke,
+		BackgroundColor3 = GLASS_THEME.Stroke,
+		BackgroundTransparency = 0.82,
 		BorderSizePixel = 0,
 		Parent = header,
 	})
@@ -253,7 +294,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 		Text = titleText,
 		Font = Enum.Font.GothamBlack,
 		TextSize = 16,
-		TextColor3 = THEME.TextPrimary,
+		TextColor3 = GLASS_THEME.TextPrimary,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = header,
 	})
@@ -261,34 +302,39 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 	local badge = create("TextLabel", {
 		Size = UDim2.fromOffset(80, 20),
 		Position = UDim2.fromOffset(165, 14),
-		BackgroundColor3 = THEME.Surface,
+		BackgroundColor3 = GLASS_THEME.Surface,
+		BackgroundTransparency = 0.35,
 		Text = subtitleText,
 		Font = Enum.Font.GothamMedium,
 		TextSize = 11,
-		TextColor3 = THEME.Accent,
+		TextColor3 = GLASS_THEME.TextPrimary,
 		Parent = header,
 	}) :: TextLabel
 	addCorner(badge, 6)
+	addStroke(badge, GLASS_THEME.Stroke, 1, 0.72)
 
 	local closeBtn = create("TextButton", {
 		Size = UDim2.fromOffset(30, 30),
 		Position = UDim2.new(1, -40, 0.5, -15),
-		BackgroundColor3 = THEME.Surface,
+		BackgroundColor3 = GLASS_THEME.Surface,
+		BackgroundTransparency = 0.35,
 		Text = "×",
 		Font = Enum.Font.GothamBold,
 		TextSize = 20,
-		TextColor3 = THEME.TextSecondary,
+		TextColor3 = GLASS_THEME.TextPrimary,
 		AutoButtonColor = false,
 		Parent = header,
 	}) :: TextButton
 	addCorner(closeBtn, 8)
+	addStroke(closeBtn, GLASS_THEME.Stroke, 1, 0.75)
 
-	-- Sidebar
+	-- Sidebar trong suốt
 	local sidebar = create("Frame", {
 		Name = "Sidebar",
 		Size = UDim2.new(0, 165, 1, -48),
 		Position = UDim2.fromOffset(0, 48),
-		BackgroundColor3 = THEME.Sidebar,
+		BackgroundColor3 = GLASS_THEME.Sidebar,
+		BackgroundTransparency = math.clamp(baseTrans + 0.1, 0.12, 0.92),
 		BorderSizePixel = 0,
 		Parent = mainFrame,
 	}) :: Frame
@@ -296,7 +342,8 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 	create("Frame", {
 		Size = UDim2.new(0, 1, 1, 0),
 		Position = UDim2.new(1, -1, 0, 0),
-		BackgroundColor3 = THEME.Stroke,
+		BackgroundColor3 = GLASS_THEME.Stroke,
+		BackgroundTransparency = 0.82,
 		BorderSizePixel = 0,
 		Parent = sidebar,
 	})
@@ -308,6 +355,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 2,
+		ScrollBarImageTransparency = 0.5,
 		CanvasSize = UDim2.fromOffset(0, 0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		Parent = sidebar,
@@ -337,7 +385,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 
 	local function updateBlur()
 		if blurEffect then
-			local target = (isOpen and blurEnabled) and 14 or 0
+			local target = (isOpen and blurEnabled) and 12 or 0
 			tween(blurEffect, TweenInfo.new(0.22), { Size = target })
 		end
 	end
@@ -347,10 +395,10 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 		updateBlur()
 		if isOpen then
 			mainFrame.Visible = true
-			uiScale.Scale = 0.9
+			uiScale.Scale = 0.92
 			tween(uiScale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
 		else
-			local t = tween(uiScale, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.9 })
+			local t = tween(uiScale, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.92 })
 			t.Completed:Connect(function()
 				if not isOpen then
 					mainFrame.Visible = false
@@ -367,9 +415,9 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 		for name, btn in pairs(tabButtons) do
 			local selected = (name == tabName)
 			tween(btn, TweenInfo.new(0.16), {
-				BackgroundColor3 = selected and THEME.Accent or THEME.Sidebar,
-				BackgroundTransparency = selected and 0 or 1,
-				TextColor3 = selected and Color3.new(1, 1, 1) or THEME.TextSecondary,
+				BackgroundColor3 = selected and GLASS_THEME.Accent or GLASS_THEME.Surface,
+				BackgroundTransparency = selected and 0.25 or 1,
+				TextColor3 = selected and Color3.new(1, 1, 1) or GLASS_THEME.TextSecondary,
 			})
 		end
 		for name, page in pairs(tabPages) do
@@ -425,12 +473,13 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 		local life = duration or 3
 		local card = create("Frame", {
 			Size = UDim2.new(1, 0, 0, 62),
-			BackgroundColor3 = THEME.Surface,
+			BackgroundColor3 = GLASS_THEME.Surface,
+			BackgroundTransparency = 0.28,
 			BorderSizePixel = 0,
 			Parent = notifyHolder,
 		}) :: Frame
 		addCorner(card, 10)
-		addStroke(card, THEME.Accent, 1)
+		addStroke(card, GLASS_THEME.Stroke, 1, 0.65)
 
 		create("TextLabel", {
 			Size = UDim2.new(1, -20, 0, 20),
@@ -439,7 +488,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 			Text = title,
 			Font = Enum.Font.GothamBold,
 			TextSize = 13,
-			TextColor3 = THEME.TextPrimary,
+			TextColor3 = GLASS_THEME.TextPrimary,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = card,
 		})
@@ -451,7 +500,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 			Text = message,
 			Font = Enum.Font.Gotham,
 			TextSize = 11,
-			TextColor3 = THEME.TextSecondary,
+			TextColor3 = GLASS_THEME.TextSecondary,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
 			Parent = card,
@@ -469,12 +518,12 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 		local btn = create("TextButton", {
 			Name = tabName .. "_Tab",
 			Size = UDim2.new(1, 0, 0, 36),
-			BackgroundColor3 = THEME.Sidebar,
+			BackgroundColor3 = GLASS_THEME.Surface,
 			BackgroundTransparency = 1,
 			Text = "  " .. tabName,
 			Font = Enum.Font.GothamMedium,
 			TextSize = 13,
-			TextColor3 = THEME.TextSecondary,
+			TextColor3 = GLASS_THEME.TextSecondary,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			AutoButtonColor = false,
 			LayoutOrder = tabOrderCounter,
@@ -489,7 +538,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			ScrollBarThickness = 3,
-			ScrollBarImageColor3 = THEME.Stroke,
+			ScrollBarImageTransparency = 0.5,
 			CanvasSize = UDim2.fromOffset(0, 0),
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			Visible = false,
@@ -528,7 +577,8 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 				Text = string.upper(sectionTitle),
 				Font = Enum.Font.GothamBold,
 				TextSize = 11,
-				TextColor3 = THEME.Accent,
+				TextColor3 = GLASS_THEME.TextPrimary,
+				TextTransparency = 0.2,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				LayoutOrder = nextOrder(),
 				Parent = page,
@@ -538,17 +588,18 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 
 		function tabApi:AddLabel(opts: LabelOptions | string)
 			local text = if type(opts) == "string" then opts else opts.Text
-			local color = if type(opts) == "table" and opts.Color then opts.Color else THEME.TextSecondary
+			local color = if type(opts) == "table" and opts.Color then opts.Color else GLASS_THEME.TextSecondary
 
 			local card = create("Frame", {
 				Size = UDim2.new(1, -4, 0, 36),
-				BackgroundColor3 = THEME.Surface,
+				BackgroundColor3 = GLASS_THEME.Surface,
+				BackgroundTransparency = GLASS_THEME.CardTrans,
 				BorderSizePixel = 0,
 				LayoutOrder = nextOrder(),
 				Parent = page,
 			}) :: Frame
-			addCorner(card, 8)
-			addStroke(card, THEME.Stroke, 1)
+			addCorner(card, 10)
+			addStroke(card, GLASS_THEME.Stroke, 1)
 
 			local lbl = create("TextLabel", {
 				Size = UDim2.new(1, -24, 1, 0),
@@ -577,13 +628,14 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 			local hasDesc = opts.Description ~= nil and opts.Description ~= ""
 			local card = create("Frame", {
 				Size = UDim2.new(1, -4, 0, hasDesc and 54 or 42),
-				BackgroundColor3 = THEME.Surface,
+				BackgroundColor3 = GLASS_THEME.Surface,
+				BackgroundTransparency = GLASS_THEME.CardTrans,
 				BorderSizePixel = 0,
 				LayoutOrder = nextOrder(),
 				Parent = page,
 			}) :: Frame
 			addCorner(card, 10)
-			addStroke(card, THEME.Stroke, 1)
+			addStroke(card, GLASS_THEME.Stroke, 1)
 
 			create("TextLabel", {
 				Size = UDim2.new(1, -110, 0, 20),
@@ -592,7 +644,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 				Text = opts.Name,
 				Font = Enum.Font.GothamBold,
 				TextSize = 13,
-				TextColor3 = THEME.TextPrimary,
+				TextColor3 = GLASS_THEME.TextPrimary,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Parent = card,
 			})
@@ -605,7 +657,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 					Text = opts.Description :: string,
 					Font = Enum.Font.Gotham,
 					TextSize = 11,
-					TextColor3 = THEME.TextSecondary,
+					TextColor3 = GLASS_THEME.TextSecondary,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					Parent = card,
 				})
@@ -614,7 +666,8 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 			local runBtn = create("TextButton", {
 				Size = UDim2.fromOffset(82, 28),
 				Position = UDim2.new(1, -94, 0.5, -14),
-				BackgroundColor3 = THEME.Accent,
+				BackgroundColor3 = GLASS_THEME.Accent,
+				BackgroundTransparency = 0.2,
 				Text = "Chạy",
 				Font = Enum.Font.GothamBold,
 				TextSize = 12,
@@ -622,7 +675,8 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 				AutoButtonColor = false,
 				Parent = card,
 			}) :: TextButton
-			addCorner(runBtn, 7)
+			addCorner(runBtn, 8)
+			addStroke(runBtn, GLASS_THEME.Stroke, 1, 0.72)
 
 			runBtn.MouseButton1Click:Connect(function()
 				if opts.Callback then
@@ -637,13 +691,14 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 
 			local card = create("Frame", {
 				Size = UDim2.new(1, -4, 0, hasDesc and 54 or 42),
-				BackgroundColor3 = THEME.Surface,
+				BackgroundColor3 = GLASS_THEME.Surface,
+				BackgroundTransparency = GLASS_THEME.CardTrans,
 				BorderSizePixel = 0,
 				LayoutOrder = nextOrder(),
 				Parent = page,
 			}) :: Frame
 			addCorner(card, 10)
-			addStroke(card, THEME.Stroke, 1)
+			addStroke(card, GLASS_THEME.Stroke, 1)
 
 			create("TextLabel", {
 				Size = UDim2.new(1, -80, 0, 20),
@@ -652,7 +707,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 				Text = opts.Name,
 				Font = Enum.Font.GothamBold,
 				TextSize = 13,
-				TextColor3 = THEME.TextPrimary,
+				TextColor3 = GLASS_THEME.TextPrimary,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Parent = card,
 			})
@@ -665,7 +720,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 					Text = opts.Description :: string,
 					Font = Enum.Font.Gotham,
 					TextSize = 11,
-					TextColor3 = THEME.TextSecondary,
+					TextColor3 = GLASS_THEME.TextSecondary,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					Parent = card,
 				})
@@ -674,12 +729,14 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 			local bg = create("TextButton", {
 				Size = UDim2.fromOffset(44, 24),
 				Position = UDim2.new(1, -56, 0.5, -12),
-				BackgroundColor3 = state and THEME.Accent or Color3.fromRGB(52, 56, 72),
+				BackgroundColor3 = state and GLASS_THEME.Accent or GLASS_THEME.SurfaceHover,
+				BackgroundTransparency = state and 0.2 or 0.35,
 				Text = "",
 				AutoButtonColor = false,
 				Parent = card,
 			}) :: TextButton
 			addCorner(bg, 12)
+			addStroke(bg, GLASS_THEME.Stroke, 1, 0.72)
 
 			local knob = create("Frame", {
 				Size = UDim2.fromOffset(18, 18),
@@ -692,7 +749,8 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 			local function applyState(newState: boolean, fireCallback: boolean)
 				state = newState
 				tween(bg, TweenInfo.new(0.16), {
-					BackgroundColor3 = state and THEME.Accent or Color3.fromRGB(52, 56, 72),
+					BackgroundColor3 = state and GLASS_THEME.Accent or GLASS_THEME.SurfaceHover,
+					BackgroundTransparency = state and 0.2 or 0.35,
 				})
 				tween(knob, TweenInfo.new(0.16, Enum.EasingStyle.Quad), {
 					Position = state and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3),
@@ -724,13 +782,14 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 
 			local card = create("Frame", {
 				Size = UDim2.new(1, -4, 0, 62),
-				BackgroundColor3 = THEME.Surface,
+				BackgroundColor3 = GLASS_THEME.Surface,
+				BackgroundTransparency = GLASS_THEME.CardTrans,
 				BorderSizePixel = 0,
 				LayoutOrder = nextOrder(),
 				Parent = page,
 			}) :: Frame
 			addCorner(card, 10)
-			addStroke(card, THEME.Stroke, 1)
+			addStroke(card, GLASS_THEME.Stroke, 1)
 
 			create("TextLabel", {
 				Size = UDim2.new(0.7, 0, 0, 20),
@@ -739,7 +798,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 				Text = opts.Name,
 				Font = Enum.Font.GothamBold,
 				TextSize = 13,
-				TextColor3 = THEME.TextPrimary,
+				TextColor3 = GLASS_THEME.TextPrimary,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Parent = card,
 			})
@@ -751,7 +810,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 				Text = tostring(current),
 				Font = Enum.Font.GothamBold,
 				TextSize = 13,
-				TextColor3 = THEME.Accent,
+				TextColor3 = GLASS_THEME.TextPrimary,
 				TextXAlignment = Enum.TextXAlignment.Right,
 				Parent = card,
 			}) :: TextLabel
@@ -759,7 +818,8 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 			local bar = create("Frame", {
 				Size = UDim2.new(1, -24, 0, 8),
 				Position = UDim2.fromOffset(12, 38),
-				BackgroundColor3 = Color3.fromRGB(42, 46, 60),
+				BackgroundColor3 = GLASS_THEME.SurfaceHover,
+				BackgroundTransparency = 0.35,
 				BorderSizePixel = 0,
 				Parent = card,
 			}) :: Frame
@@ -768,7 +828,8 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 			local initPct = (maxVal > minVal) and ((current - minVal) / (maxVal - minVal)) or 0
 			local fill = create("Frame", {
 				Size = UDim2.new(initPct, 0, 1, 0),
-				BackgroundColor3 = THEME.Accent,
+				BackgroundColor3 = GLASS_THEME.Accent,
+				BackgroundTransparency = 0.15,
 				BorderSizePixel = 0,
 				Parent = bar,
 			}) :: Frame
