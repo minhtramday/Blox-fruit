@@ -170,7 +170,7 @@ end
 
 function NovaUI.CreateWindow(config: WindowConfig?)
 	local cfg: WindowConfig = config or {}
-	local titleText = cfg.Title or "NOVA GLASS"
+	local titleText = cfg.Title or "85H GLASS"
 	local subtitleText = cfg.Subtitle or "v2.0"
 	local toggleKey = cfg.ToggleKey or Enum.KeyCode.RightShift
 	local blurEnabled = if cfg.BlurEnabled ~= nil then cfg.BlurEnabled else true
@@ -216,7 +216,7 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 		Parent = notifyHolder,
 	})
 
-	-- Nút mở/đóng menu (hỗ trợ ảnh tùy chỉnh qua MenuIcon + kéo thả PC/Mobile)
+	-- Nút nổi mở/đóng menu (hỗ trợ ảnh 85H qua MenuIcon + kéo thả PC/Mobile)
 	local floatBtn = create("TextButton", {
 		Name = "FloatingToggle",
 		Size = UDim2.fromOffset(54, 54),
@@ -885,6 +885,27 @@ function NovaUI.CreateWindow(config: WindowConfig?)
 
 	updateBlur()
 	return windowApi
+end
+
+-- Nếu chạy trực tiếp file này thay vì require từ loadstring thì tự khởi tạo Window mẫu
+if script == nil or not script:IsA("ModuleScript") then
+	local Window = NovaUI.CreateWindow({
+		Title = "85H GLASS",
+		Subtitle = "v2.0",
+		MenuIcon = "rbxassetid://109918862484063",
+		Transparency = 0.34,
+	})
+
+	local Tab = Window:AddTab("Chức năng")
+	Tab:AddSection("Tổng quan")
+	Tab:AddLabel("Giao diện Glassmorphism trong suốt với nút 85H")
+	Tab:AddButton({
+		Name = "Thông báo thử nghiệm",
+		Description = "Kiểm tra thông báo và nút bấm",
+		Callback = function()
+			Window:Notify("85H Glass", "UI đang hoạt động!", 3)
+		end,
+	})
 end
 
 return NovaUI
