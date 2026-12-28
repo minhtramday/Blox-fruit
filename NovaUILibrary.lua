@@ -892,7 +892,7 @@ if script == nil or not script:IsA("ModuleScript") then
 	local Window = NovaUI.CreateWindow({
 		Title = "85H GLASS",
 		Subtitle = "v2.0",
-		MenuIcon = "rbxassetid://109918862484063",
+		MenuIcon = "rbxassetid://126084530813184",
 		Transparency = 0.34,
 	})
 
